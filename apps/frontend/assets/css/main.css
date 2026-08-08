@@ -1,0 +1,14 @@
+:root {
+  --app-min-width: 390px;
+}
+
+html,
+body {
+  min-width: var(--app-min-width);
+  background-color: var(--ui-bg);
+}
+
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}

@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      shared: ${{ steps.filter.outputs.shared }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared:
+              - 'packages/shared/**'
+            frontend:
+              - 'apps/frontend/**'
+              - 'packages/shared/**'
+            backend:
+              - 'apps/backend/**'
+              - 'packages/shared/**'
+
+  shared:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.shared == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/shared build
+      - run: pnpm --filter @app/shared test
+      - run: pnpm --filter @app/shared typecheck
+
+  frontend:
+    needs: [detect-changes, shared]
+    if: |
+      always() &&
+      (needs.detect-changes.outputs.frontend == 'true' || github.event_name == 'push') &&
+      (needs.shared.result == 'success' || needs.shared.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/shared build
+      - run: pnpm --filter @app/frontend typecheck
+      - run: pnpm --filter @app/frontend build
+        env:
+          NUXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NUXT_PUBLIC_SUPABASE_ANON_KEY: example-key
+          NUXT_PUBLIC_API_BASE_URL: https://example.vercel.app
+          NUXT_PUBLIC_APP_URL: https://example.vercel.app
+
+  backend:
+    needs: [detect-changes, shared]
+    if: |
+      always() &&
+      (needs.detect-changes.outputs.backend == 'true' || github.event_name == 'push') &&
+      (needs.shared.result == 'success' || needs.shared.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/shared build
+      - run: pnpm --filter @app/backend typecheck
+      - run: pnpm --filter @app/backend build

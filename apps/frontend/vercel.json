@@ -1,0 +1,6 @@
+{
+  "framework": "nuxtjs",
+  "buildCommand": "cd ../.. && pnpm --filter @app/shared build && pnpm --filter @app/frontend build",
+  "installCommand": "cd ../.. && pnpm install",
+  "outputDirectory": ".output/public"
+}
